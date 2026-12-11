@@ -82,7 +82,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn" id="sndBtn">サウンド：ON</button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.5.0 ／ Stage 1〜10 実装（5は設計中）</p>
+  <p class="ver">PROTOTYPE v0.6.0 ／ 全10ステージ実装</p>
 </section>
 
 <!-- MAP -->
@@ -241,7 +241,7 @@ const STAGES=[
  {n:2,name:"高尾山",sub:"東京／599m",desc:"ルート分岐が本格化する選択の山。一号路か、稲荷山コースか。",open:true},
  {n:3,name:"那須塩原（茶臼岳）",sub:"栃木／1,915m級",desc:"火山の山。森林限界の先は強風と体温低下に注意。",open:true},
  {n:4,name:"長野の高山（八ヶ岳）",sub:"長野／2,899m",desc:"高山の入り口。岩稜・鎖場では手を使って登る。",open:true},
- {n:5,name:"ボルダリングジム",sub:"屋内／人工壁",desc:"未開放",open:false},
+ {n:5,name:"ボルダリングジム",sub:"室内／壁4面",desc:"ルート構築パズル。全ての分岐で消費が見える。読みの勝負。",open:true},
  {n:6,name:"奥穂高岳",sub:"北アルプス／3,190m",desc:"涸沢カールからザイテングラートへ。岩稜はクライミング。",open:true},
  {n:7,name:"北アルプス縦走",sub:"槍〜穂高・大キレット",desc:"大キレット越えの縦走。後半は雷雨の稜線。",open:true},
  {n:8,name:"ヨセミテ（エル・キャピタン）",sub:"米国／2,308m",desc:"垂直の花崗岩。ほぼ全行程が壁のクライミング。",open:true},
@@ -372,7 +372,14 @@ const SEG={
  ei_spider:{name:"ホワイトスパイダー（氷瀑）",steps:11,cost:2.9,temp:-1.2,kind:"eigerSpider",motion:"ice"},
  ei_detour:{name:"氷の斜面を迂回",steps:15,cost:2.2,temp:-0.9,kind:"eigerVerglas",motion:"ice"},
  ei_verglas:{name:"ヴェルグラ（氷の岩壁）",steps:10,cost:2.9,temp:-1.3,kind:"eigerVerglas",motion:"ice"},
- ei_final:{name:"山頂稜線（雪）",steps:8,cost:2.5,temp:-1.2,kind:"eigerVerglas",motion:"snow"}
+ ei_final:{name:"山頂稜線（雪）",steps:8,cost:2.5,temp:-1.2,kind:"eigerVerglas",motion:"snow"},
+ g_hall:{name:"ウォーミングアップ壁",steps:10,cost:1.8,temp:0,kind:"gymHall",motion:"climb"},
+ g_dyno:{name:"ダイノ壁（垂直）",steps:7,cost:3.2,temp:0,kind:"gymVertical",motion:"climb"},
+ g_slab:{name:"スラブ壁（迂回）",steps:12,cost:1.8,temp:0,kind:"gymHall",motion:"climb"},
+ g_overhang:{name:"オーバーハング壁",steps:9,cost:2.8,temp:0,kind:"gymOverhang",motion:"climb"},
+ g_roof:{name:"ルーフ直登",steps:8,cost:3.2,temp:0,kind:"gymRoof",motion:"climb"},
+ g_trav:{name:"トラバース（迂回）",steps:13,cost:2.0,temp:0,kind:"gymVertical",motion:"climb"},
+ g_final:{name:"決勝壁・トップアウト",steps:8,cost:2.8,temp:0,kind:"gymRoof",motion:"climb"}
 };
 
 /* ===== ステージ設定（フロー駆動） ===== */
@@ -438,6 +445,13 @@ const CFG10={campTitle:"Stage 10 アイガー北壁（スイス）3,967m",campDe
       "ei_final"],
     summitBg:"eigerSummit",summitTitle:"登頂 ― アイガー 3,967m",photoLabel:"アイガー 3,967m ― 北壁を越えて",viewText:"アイガー北壁を登り切り、山頂の雪稜に立ちました。"};
 CFG[10]=CFG10;
+const CFG5={campTitle:"Stage 5 ボルダリングジム（課題 全4壁）",campDesc:"室内のルート構築パズルです。ここでは全ての分岐で歩数と消費の目安が見えます。4つの壁を通すルートを、スタミナ配分から読み切ってください。",
+    altMax:15,altR:[[0,4],[4,8],[8,12],[12,15]],oxy:"室内（影響なし）",
+    flow:["g_hall",
+      {fork:{title:"課題2 ― 壁の選択",a:{key:"g_dyno",label:"ダイノ壁（最短）",note:"7歩／消費 約22"},b:{key:"g_slab",label:"スラブ壁（安全）",note:"12歩／消費 約18"},next:"g_overhang"}},
+      {fork:{title:"課題4 ― 最後の選択",a:{key:"g_roof",label:"ルーフを直登（最短）",note:"8歩／消費 約24"},b:{key:"g_trav",label:"トラバースで迂回（安全）",note:"13歩／消費 約22"},next:"g_final"}}],
+    summitBg:"gymRoof",summitTitle:"完登 ― 決勝壁トップアウト",photoLabel:"ボルダリングジム ― 全課題完登",viewText:"全4課題を完登しました。ルートの読みが的中です。"};
+CFG[5]=CFG5;
 function projKeys(cfg){
   const out=[];
   cfg.flow.forEach(it=>{ if(typeof it==="string") out.push(it); else { out.push(it.fork.a.key); if(it.fork.next) out.push(it.fork.next); } });
@@ -595,7 +609,7 @@ $("resMap").addEventListener("click",()=>{renderStages();show("scr-map")});
 $("resTitle2").addEventListener("click",()=>show("scr-title"));
 
 /* ===== 描画（背景画像＋登山者シート） ===== */
-const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",hodakaKarasawa:"assets/bg-hodaka-karasawa.jpg",hodakaGrat:"assets/bg-hodaka-grat.jpg",hodakaHut:"assets/bg-hodaka-hut.jpg",hodakaSummit:"assets/bg-hodaka-summit.jpg",alpsTraverse:"assets/bg-alps-traverse.jpg",alpsHut:"assets/bg-alps-hut.jpg",alpsKiretto:"assets/bg-alps-kiretto.jpg",alpsStorm:"assets/bg-alps-storm.jpg",yoseValley:"assets/bg-yosemite-valley.jpg",yoseWall:"assets/bg-yosemite-wall.jpg",yoseLedge:"assets/bg-yosemite-ledge.jpg",yoseSummit:"assets/bg-yosemite-summit.jpg",everestIcefall:"assets/bg-everest-icefall.jpg",everestCrevasse:"assets/bg-everest-crevasse.jpg",everestDeath:"assets/bg-everest-deathzone.jpg",everestSummit:"assets/bg-everest-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png",eigerValley:"assets/bg-eiger-valley.jpg",eigerSpider:"assets/bg-eiger-spider.jpg",eigerVerglas:"assets/bg-eiger-verglas.jpg",eigerSummit:"assets/bg-eiger-summit.jpg",snowSheet:"assets/climber-snow-pose.png",iceSheet:"assets/climber-ice-pose.png"};
+const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",hodakaKarasawa:"assets/bg-hodaka-karasawa.jpg",hodakaGrat:"assets/bg-hodaka-grat.jpg",hodakaHut:"assets/bg-hodaka-hut.jpg",hodakaSummit:"assets/bg-hodaka-summit.jpg",alpsTraverse:"assets/bg-alps-traverse.jpg",alpsHut:"assets/bg-alps-hut.jpg",alpsKiretto:"assets/bg-alps-kiretto.jpg",alpsStorm:"assets/bg-alps-storm.jpg",yoseValley:"assets/bg-yosemite-valley.jpg",yoseWall:"assets/bg-yosemite-wall.jpg",yoseLedge:"assets/bg-yosemite-ledge.jpg",yoseSummit:"assets/bg-yosemite-summit.jpg",everestIcefall:"assets/bg-everest-icefall.jpg",everestCrevasse:"assets/bg-everest-crevasse.jpg",everestDeath:"assets/bg-everest-deathzone.jpg",everestSummit:"assets/bg-everest-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png",eigerValley:"assets/bg-eiger-valley.jpg",eigerSpider:"assets/bg-eiger-spider.jpg",eigerVerglas:"assets/bg-eiger-verglas.jpg",eigerSummit:"assets/bg-eiger-summit.jpg",snowSheet:"assets/climber-snow-pose.png",iceSheet:"assets/climber-ice-pose.png",gymHall:"assets/bg-gym-hall.jpg",gymVertical:"assets/bg-gym-vertical.jpg",gymOverhang:"assets/bg-gym-overhang.jpg",gymRoof:"assets/bg-gym-roof.jpg"};
 const IMGS={};
 Object.keys(IMG_SRC).forEach(k=>{ const im=new Image(); im.onload=()=>{ if(k==="sheet"||true) drawScene(); }; im.src=IMG_SRC[k]; IMGS[k]=im; });
 const PATHS={
