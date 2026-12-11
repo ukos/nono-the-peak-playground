@@ -82,7 +82,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn" id="sndBtn">サウンド：ON</button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.7.0 ／ 天候・高所順応</p>
+  <p class="ver">PROTOTYPE v0.8.0 ／ 数値調整</p>
 </section>
 
 <!-- MAP -->
@@ -329,11 +329,11 @@ const SEG={
  rockFast:{name:"岩場・直登",steps:7,cost:2.7,temp:-0.4,kind:"rock"},
  rockSlow:{name:"巻き道（安全ルート）",steps:12,cost:1.4,temp:-0.2,kind:"forest"},
  final:{name:"山頂直下（地獄のぞきへ）",steps:8,cost:2.0,temp:-0.3,kind:"rock"},
- t_paved:{name:"一号路（舗装路・茶屋）",steps:12,cost:1.1,temp:0.1,kind:"takaoPaved"},
- t_inari:{name:"稲荷山コース（急登）",steps:9,cost:2.4,temp:-0.1,kind:"takaoInari"},
- t_ichigo:{name:"一号路（迂回・茶屋）",steps:15,cost:1.2,temp:0.1,kind:"takaoPaved"},
- t_temple:{name:"薬王院・杉並木",steps:10,cost:1.5,temp:-0.1,kind:"takaoTemple"},
- t_final:{name:"山頂直下（尾根道）",steps:7,cost:1.9,temp:-0.2,kind:"takaoInari"},
+ t_paved:{name:"一号路（舗装路・茶屋）",steps:12,cost:1.35,temp:0.1,kind:"takaoPaved"},
+ t_inari:{name:"稲荷山コース（急登）",steps:9,cost:2.65,temp:-0.1,kind:"takaoInari"},
+ t_ichigo:{name:"一号路（迂回・茶屋）",steps:15,cost:1.45,temp:0.1,kind:"takaoPaved"},
+ t_temple:{name:"薬王院・杉並木",steps:10,cost:1.75,temp:-0.1,kind:"takaoTemple"},
+ t_final:{name:"山頂直下（尾根道）",steps:7,cost:2.15,temp:-0.2,kind:"takaoInari"},
  n_forest:{name:"峠の茶屋・森林帯",steps:12,cost:1.3,temp:-0.3,kind:"nasuForest"},
  n_volc:{name:"火山岩の道（噴気・直登）",steps:9,cost:2.6,temp:-1.2,kind:"nasuVolcanic"},
  n_detour:{name:"迂回路（林間・尾根）",steps:15,cost:1.4,temp:-0.5,kind:"nasuForest"},
@@ -341,16 +341,16 @@ const SEG={
  n_volc2:{name:"火口縁・直登",steps:7,cost:2.7,temp:-1.2,kind:"nasuVolcanic"},
  n_ridge2:{name:"巻き道（岩稜）",steps:12,cost:1.5,temp:-0.8,kind:"nasuRidge"},
  n_final:{name:"山頂直下（火口縁）",steps:8,cost:2.0,temp:-0.6,kind:"nasuVolcanic"},
- y_moss:{name:"苔の森",steps:12,cost:1.4,temp:-0.4,kind:"yatsuMoss"},
- y_scree:{name:"ガレ場・直登",steps:9,cost:2.5,temp:-0.8,kind:"yatsuScree"},
- y_detour:{name:"巻き道（苔の森）",steps:14,cost:1.5,temp:-0.4,kind:"yatsuMoss"},
- y_ridge:{name:"岩稜・鎖場（クライミング）",steps:10,cost:2.6,temp:-0.9,kind:"yatsuRidge",motion:"climb"},
- y_final:{name:"山頂直下（岩場）",steps:7,cost:2.2,temp:-0.6,kind:"yatsuScree"},
- h_karasawa:{name:"涸沢カール",steps:12,cost:1.6,temp:-0.5,kind:"hodakaKarasawa"},
- h_grat:{name:"ザイテングラート（クライミング）",steps:10,cost:2.7,temp:-0.9,kind:"hodakaGrat",motion:"climb"},
- h_detour:{name:"巻き道（涸沢）",steps:15,cost:1.6,temp:-0.5,kind:"hodakaKarasawa"},
- h_hut:{name:"穂高岳山荘・岩稜",steps:9,cost:2.2,temp:-0.7,kind:"hodakaHut"},
- h_final:{name:"山頂直下（岩稜）",steps:7,cost:2.5,temp:-0.8,kind:"hodakaGrat",motion:"climb"},
+ y_moss:{name:"苔の森",steps:12,cost:1.6,temp:-0.4,kind:"yatsuMoss"},
+ y_scree:{name:"ガレ場・直登",steps:9,cost:2.7,temp:-0.8,kind:"yatsuScree"},
+ y_detour:{name:"巻き道（苔の森）",steps:14,cost:1.7,temp:-0.4,kind:"yatsuMoss"},
+ y_ridge:{name:"岩稜・鎖場（クライミング）",steps:10,cost:2.8,temp:-0.9,kind:"yatsuRidge",motion:"climb"},
+ y_final:{name:"山頂直下（岩場）",steps:7,cost:2.4,temp:-0.6,kind:"yatsuScree"},
+ h_karasawa:{name:"涸沢カール",steps:12,cost:1.8,temp:-0.5,kind:"hodakaKarasawa"},
+ h_grat:{name:"ザイテングラート（クライミング）",steps:10,cost:2.9,temp:-0.9,kind:"hodakaGrat",motion:"climb"},
+ h_detour:{name:"巻き道（涸沢）",steps:15,cost:1.8,temp:-0.5,kind:"hodakaKarasawa"},
+ h_hut:{name:"穂高岳山荘・岩稜",steps:9,cost:2.4,temp:-0.7,kind:"hodakaHut"},
+ h_final:{name:"山頂直下（岩稜）",steps:7,cost:2.7,temp:-0.8,kind:"hodakaGrat",motion:"climb"},
  a_trav:{name:"縦走路",steps:12,cost:1.8,temp:-0.6,kind:"alpsTraverse"},
  a_kiretto:{name:"大キレット（クライミング）",steps:11,cost:2.8,temp:-1.0,kind:"alpsKiretto",motion:"climb"},
  a_hut:{name:"山荘経由（迂回）",steps:15,cost:1.7,temp:-0.5,kind:"alpsHut"},
