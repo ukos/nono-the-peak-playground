@@ -82,7 +82,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn" id="sndBtn">サウンド：ON</button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.4.0 ／ Stage 1〜9 実装（5は設計中）</p>
+  <p class="ver">PROTOTYPE v0.5.0 ／ Stage 1〜10 実装（5は設計中）</p>
 </section>
 
 <!-- MAP -->
@@ -205,7 +205,7 @@ function ensureAudio(){
 }
 document.addEventListener("pointerdown", ensureAudio);
 document.addEventListener("click", e=>{ ensureAudio(); const b=e.target.closest("button"); if(b&&!b.dataset.self) sfx("ui"); });
-function stepSound(){ const sg=curSeg(); if(sg.motion==="climb") return sfx("climb"); if(sg.motion==="snow") return sfx("snow");
+function stepSound(){ const sg=curSeg(); if(sg.motion==="climb"||sg.motion==="ice") return sfx("climb"); if(sg.motion==="snow") return sfx("snow");
   const k=sg.kind||""; if(/snow/.test(k)) return sfx("snow");
   if(/gym|Ridge|Scree|Volcanic|Grat|Kiretto/.test(k)) return sfx("rock"); sfx("grass"); }
 
@@ -246,7 +246,7 @@ const STAGES=[
  {n:7,name:"北アルプス縦走",sub:"槍〜穂高・大キレット",desc:"大キレット越えの縦走。後半は雷雨の稜線。",open:true},
  {n:8,name:"ヨセミテ（エル・キャピタン）",sub:"米国／2,308m",desc:"垂直の花崗岩。ほぼ全行程が壁のクライミング。",open:true},
  {n:9,name:"ヒマラヤ・エベレスト",sub:"8,849m",desc:"アイスフォール、クレバスのはしご、デスゾーン。雪山装備で挑む。",open:true},
- {n:10,name:"アイガー北壁",sub:"スイス／3,970m",desc:"未開放",open:false}
+ {n:10,name:"アイガー北壁",sub:"スイス／3,967m",desc:"ホワイトスパイダーの氷瀑とヴェルグラ（氷の岩壁）。最終関門。",open:true}
 ];
 let curStage=1;
 function renderStages(){
@@ -367,7 +367,12 @@ const SEG={
  ev_direct:{name:"氷壁の直登",steps:10,cost:2.8,temp:-1.4,kind:"everestDeath",motion:"snow"},
  ev_detour:{name:"巻き道（アイスフォール）",steps:15,cost:2.0,temp:-1.0,kind:"everestIcefall",motion:"snow"},
  ev_death:{name:"デスゾーン（固定ロープ）",steps:11,cost:2.6,temp:-1.6,kind:"everestDeath",motion:"snow"},
- ev_final:{name:"ヒラリー・ステップ〜山頂直下",steps:8,cost:2.6,temp:-1.6,kind:"everestDeath",motion:"snow"}
+ ev_final:{name:"ヒラリー・ステップ〜山頂直下",steps:8,cost:2.6,temp:-1.6,kind:"everestDeath",motion:"snow"},
+ ei_valley:{name:"グリンデルワルトの草原",steps:12,cost:1.4,temp:-0.3,kind:"eigerValley"},
+ ei_spider:{name:"ホワイトスパイダー（氷瀑）",steps:11,cost:2.9,temp:-1.2,kind:"eigerSpider",motion:"ice"},
+ ei_detour:{name:"氷の斜面を迂回",steps:15,cost:2.2,temp:-0.9,kind:"eigerVerglas",motion:"ice"},
+ ei_verglas:{name:"ヴェルグラ（氷の岩壁）",steps:10,cost:2.9,temp:-1.3,kind:"eigerVerglas",motion:"ice"},
+ ei_final:{name:"山頂稜線（雪）",steps:8,cost:2.5,temp:-1.2,kind:"eigerVerglas",motion:"snow"}
 };
 
 /* ===== ステージ設定（フロー駆動） ===== */
@@ -426,6 +431,13 @@ const CFG9={campTitle:"Stage 9 エベレスト 8,849m",campDesc:"ベースキャ
       "ev_final"],
     summitBg:"everestSummit",summitTitle:"登頂 ― エベレスト 8,849m",photoLabel:"エベレスト 8,849m ― 世界の屋根",viewText:"エベレストの頂上に立ちました。眼下にヒマラヤの峰々が連なります。"};
 CFG[9]=CFG9;
+const CFG10={campTitle:"Stage 10 アイガー北壁（スイス）3,967m",campDesc:"最終関門です。ホワイトスパイダーの氷瀑と、氷に覆われた岩壁ヴェルグラをアイスツールで登ります。",
+    altMax:3967,altR:[[0,1000],[1000,2200],[2200,3300],[3300,3967]],oxy:"薄い（3,967m）",
+    flow:["ei_valley",
+      {fork:{title:"分岐点 ― 北壁の取り付き",a:{key:"ei_spider",label:"ホワイトスパイダーを直登（最短）",note:"11歩／消費 大"},b:{key:"ei_detour",label:"氷の斜面を迂回（安全）",note:"15歩／消費 小"},next:"ei_verglas"}},
+      "ei_final"],
+    summitBg:"eigerSummit",summitTitle:"登頂 ― アイガー 3,967m",photoLabel:"アイガー 3,967m ― 北壁を越えて",viewText:"アイガー北壁を登り切り、山頂の雪稜に立ちました。"};
+CFG[10]=CFG10;
 function projKeys(cfg){
   const out=[];
   cfg.flow.forEach(it=>{ if(typeof it==="string") out.push(it); else { out.push(it.fork.a.key); if(it.fork.next) out.push(it.fork.next); } });
@@ -583,7 +595,7 @@ $("resMap").addEventListener("click",()=>{renderStages();show("scr-map")});
 $("resTitle2").addEventListener("click",()=>show("scr-title"));
 
 /* ===== 描画（背景画像＋登山者シート） ===== */
-const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",hodakaKarasawa:"assets/bg-hodaka-karasawa.jpg",hodakaGrat:"assets/bg-hodaka-grat.jpg",hodakaHut:"assets/bg-hodaka-hut.jpg",hodakaSummit:"assets/bg-hodaka-summit.jpg",alpsTraverse:"assets/bg-alps-traverse.jpg",alpsHut:"assets/bg-alps-hut.jpg",alpsKiretto:"assets/bg-alps-kiretto.jpg",alpsStorm:"assets/bg-alps-storm.jpg",yoseValley:"assets/bg-yosemite-valley.jpg",yoseWall:"assets/bg-yosemite-wall.jpg",yoseLedge:"assets/bg-yosemite-ledge.jpg",yoseSummit:"assets/bg-yosemite-summit.jpg",everestIcefall:"assets/bg-everest-icefall.jpg",everestCrevasse:"assets/bg-everest-crevasse.jpg",everestDeath:"assets/bg-everest-deathzone.jpg",everestSummit:"assets/bg-everest-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png",snowSheet:"assets/climber-snow-pose.png"};
+const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",hodakaKarasawa:"assets/bg-hodaka-karasawa.jpg",hodakaGrat:"assets/bg-hodaka-grat.jpg",hodakaHut:"assets/bg-hodaka-hut.jpg",hodakaSummit:"assets/bg-hodaka-summit.jpg",alpsTraverse:"assets/bg-alps-traverse.jpg",alpsHut:"assets/bg-alps-hut.jpg",alpsKiretto:"assets/bg-alps-kiretto.jpg",alpsStorm:"assets/bg-alps-storm.jpg",yoseValley:"assets/bg-yosemite-valley.jpg",yoseWall:"assets/bg-yosemite-wall.jpg",yoseLedge:"assets/bg-yosemite-ledge.jpg",yoseSummit:"assets/bg-yosemite-summit.jpg",everestIcefall:"assets/bg-everest-icefall.jpg",everestCrevasse:"assets/bg-everest-crevasse.jpg",everestDeath:"assets/bg-everest-deathzone.jpg",everestSummit:"assets/bg-everest-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png",eigerValley:"assets/bg-eiger-valley.jpg",eigerSpider:"assets/bg-eiger-spider.jpg",eigerVerglas:"assets/bg-eiger-verglas.jpg",eigerSummit:"assets/bg-eiger-summit.jpg",snowSheet:"assets/climber-snow-pose.png",iceSheet:"assets/climber-ice-pose.png"};
 const IMGS={};
 Object.keys(IMG_SRC).forEach(k=>{ const im=new Image(); im.onload=()=>{ if(k==="sheet"||true) drawScene(); }; im.src=IMG_SRC[k]; IMGS[k]=im; });
 const PATHS={
@@ -597,10 +609,10 @@ function bgFor(kind){ const M={forest:"forest",stairs:"stairs",quarry:"quarry",r
 function drawCover(ctx,im,W,H){ if(!im||!im.complete||!im.naturalWidth) return false; const sc=Math.max(W/im.naturalWidth,H/im.naturalHeight); const w=im.naturalWidth*sc,h=im.naturalHeight*sc; ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); return true; }
 function drawClimberImg(ctx,cx,groundY,h,frame){
   const motion=G&&!G.done?curSeg().motion:null;
-  const climb=motion==="climb", snow=motion==="snow";
-  const sh=climb?IMGS.climbSheet:(snow?IMGS.snowSheet:IMGS.sheet); if(!sh||!sh.complete||!sh.naturalWidth) return;
-  const fw=sh.naturalWidth/(climb?2:(snow?1:3)), fh=sh.naturalHeight;
-  if(climb) frame=frame%2; if(snow) frame=0;
+  const climb=motion==="climb", snow=motion==="snow", ice=motion==="ice";
+  const sh=climb?IMGS.climbSheet:(snow?IMGS.snowSheet:(ice?IMGS.iceSheet:IMGS.sheet)); if(!sh||!sh.complete||!sh.naturalWidth) return;
+  const fw=sh.naturalWidth/(climb?2:((snow||ice)?1:3)), fh=sh.naturalHeight;
+  if(climb) frame=frame%2; if(snow||ice) frame=0;
   const w=h*fw/fh;
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(sh,frame*fw,0,fw,fh,cx-w/2,groundY-h,w,h);
