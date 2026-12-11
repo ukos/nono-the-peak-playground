@@ -56,8 +56,9 @@ canvas#scene,canvas#photo{width:100%;height:auto;display:block;border-radius:10p
 .hud .row b{color:var(--txt);font-size:15px}
 #beat{display:inline-block;width:14px;height:14px;border-radius:50%;background:#33427c;vertical-align:-2px;margin-right:6px}
 #beat.on{background:var(--acc);box-shadow:0 0 10px var(--acc)}
-#msg{min-height:42px;font-size:14px;line-height:1.55;margin-top:10px;color:var(--txt)}
-.ctl{display:flex;gap:10px;margin-top:6px}
+#msg{display:none}
+.ctl .btn{text-align:center}
+.ctl{display:flex;gap:10px;margin-top:2px}
 .ctl .btn{margin-top:4px}
 #stepBtn{font-size:19px;padding:20px 16px;text-align:center}
 .choice{display:none}.choice.on{display:block}
@@ -78,9 +79,10 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
     <img class="logo" src="logo-portrait.jpg" alt="THE PEAK — LAST BREATH: TO THE SUMMIT">
   </picture>
   <button class="btn primary" id="toMap">START EXPEDITION<span class="note">登山計画へ</span></button>
+  <button class="btn" id="sndBtn">サウンド：ON</button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.2.1 ／ Stage 1〜4 実装</p>
+  <p class="ver">PROTOTYPE v0.3.0 ／ Stage 1〜4 実装・効果音</p>
 </section>
 
 <!-- MAP -->
@@ -155,6 +157,58 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
 "use strict";
 /* ===== 共通 ===== */
 const $=id=>document.getElementById(id);
+/* NONO GAMES 標準の効果音モジュール（nono-sfx v1, 2026-12-07）
+   - 録音素材: Kenney の CC0 パック（Impact Sounds / RPG Audio / Interface Sounds）を MP3 にしたもの。
+     ゲームは使う分だけ assets/sfx/ に写し、SFX_FILES に「名前: [ファイル, ...]」で並べる（複数なら毎回ランダム）。
+   - 合成音: 動物の声など素材にないものは Web Audio で作る（SFX_SYNTH）。
+   - 音はゲームの AudioContext（AC）と主音量（master）に流す。BGM の ON/OFF がそのまま効く。
+   使い方: sfxInit(AC, master, "assets/sfx/") を音の解錠後に1回、あとは sfx("名前", {vol, rate, pan})。 */
+const SFX = { ac:null, out:null, base:"", buf:{}, loading:{}, last:{} };
+const SFX_SYNTH = {};
+const SFX_FILES = {
+ ui:["click_001.mp3"], switch:["switch_001.mp3"], back:["back_001.mp3"], error:["error_001.mp3"],
+ summit:["confirmation_001.mp3"], food:["open_001.mp3"], rest:["scroll_001.mp3"], climb:["metalClick.mp3"],
+ grass:["footstep_grass_000.mp3","footstep_grass_001.mp3","footstep_grass_002.mp3"],
+ rock:["footstep_concrete_000.mp3","footstep_concrete_001.mp3","footstep_concrete_002.mp3"],
+ snow:["footstep_snow_000.mp3","footstep_snow_001.mp3","footstep_snow_002.mp3"]};
+function sfxInit(ac, master, base){
+  if(SFX.ac || !ac) return;
+  SFX.ac = ac; SFX.base = base || "assets/sfx/";
+  SFX.out = ac.createGain(); SFX.out.gain.value = 0.8; SFX.out.connect(master || ac.destination);
+  for(const k in SFX_FILES) for(const f of SFX_FILES[k]) sfxLoad(f);
+}
+function sfxLoad(f){
+  if(SFX.buf[f] || SFX.loading[f] || !SFX.ac) return;
+  SFX.loading[f] = true;
+  fetch(SFX.base + f).then(r=>r.arrayBuffer()).then(a=>new Promise((ok,ng)=>SFX.ac.decodeAudioData(a, ok, ng)))
+    .then(b=>{ SFX.buf[f]=b; }).catch(()=>{}).finally(()=>{ SFX.loading[f]=false; });
+}
+function sfx(name, opt){
+  const ac=SFX.ac; if(!ac || ac.state!=="running") return;
+  const o=opt||{}, t=ac.currentTime;
+  // the same sound at most every 40 ms (footsteps and hits pile up otherwise)
+  if(SFX.last[name] && t-SFX.last[name] < (o.gap||0.04)) return; SFX.last[name]=t;
+  let node = SFX.out;
+  if(o.pan && ac.createStereoPanner){ const p=ac.createStereoPanner(); p.pan.value=Math.max(-1,Math.min(1,o.pan)); p.connect(node); node=p; }
+  if(SFX_SYNTH[name]){ SFX_SYNTH[name](ac, node, t, o); return; }
+  const list=SFX_FILES[name]; if(!list) return;
+  const f=list[(Math.random()*list.length)|0], b=SFX.buf[f]; if(!b){ sfxLoad(f); return; }
+  const s=ac.createBufferSource(), g=ac.createGain();
+  s.buffer=b; s.playbackRate.value=(o.rate||1)*(1+(Math.random()-0.5)*(o.vary===undefined?0.08:o.vary));
+  g.gain.value=o.vol===undefined?1:o.vol; s.connect(g); g.connect(node); s.start(t);
+}
+
+let AC=null, MASTER=null, SND = localStorage.getItem("thepeak_snd")!=="0";
+function ensureAudio(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); MASTER=AC.createGain(); MASTER.gain.value=SND?0.9:0; MASTER.connect(AC.destination); sfxInit(AC, MASTER, "assets/sfx/"); }catch(e){} }
+  if(AC&&AC.state==="suspended") AC.resume();
+}
+document.addEventListener("pointerdown", ensureAudio);
+document.addEventListener("click", e=>{ ensureAudio(); const b=e.target.closest("button"); if(b&&!b.dataset.self) sfx("ui"); });
+function stepSound(){ const sg=curSeg(); if(sg.motion==="climb") return sfx("climb");
+  const k=sg.kind||""; if(/snow/.test(k)) return sfx("snow");
+  if(/gym|Ridge|Scree|Volcanic|Grat|Kiretto/.test(k)) return sfx("rock"); sfx("grass"); }
+
 /* 実機タップ対策：ダブルタップ拡大・ピンチ・長押し選択を抑止 */
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("gesturechange",e=>e.preventDefault());
@@ -211,6 +265,9 @@ function renderStages(){
 }
 function fillCamp(){ const c=CFG[curStage]; $("campTitle").textContent=c.campTitle; $("campDesc").textContent=c.campDesc; }
 $("toMap").addEventListener("click",()=>{ if(!gatePassed)return; renderStages(); show("scr-map") });
+function drawSnd(){ $("sndBtn").textContent = SND? "サウンド：ON（効果音のみ）" : "サウンド：OFF"; }
+$("sndBtn").addEventListener("click",()=>{ SND=!SND; localStorage.setItem("thepeak_snd", SND?"1":"0"); if(MASTER) MASTER.gain.value=SND?0.9:0; drawSnd(); });
+drawSnd();
 $("toAlbum").addEventListener("click",()=>{ renderStages(); const a=$("albumBox"); a.style.display=a.style.display==="none"?"block":"none" });
 $("mapBack").addEventListener("click",()=>show("scr-title"));
 
@@ -341,7 +398,7 @@ function stepsDone(){ let d=G.totalSteps; return d; }
 const ALT_R=[[0,90],[90,180],[180,250],[250,300],[300,329]];
 function altitude(){ if(!G) return 0; const cfg=CFG[G.stage]; const pos=Math.min(G.segIdx,G.route.length-1); const seg=SEG[G.route[pos]]; const rg=cfg.altR[Math.min(pos,cfg.altR.length-1)]; const frac=Math.min(1,G.stepInSeg/Math.max(1,seg.steps)); return Math.round(rg[0]+(rg[1]-rg[0])*frac); }
 function effMax(){ return Math.max(40,100-G.fatigue); }
-function setMsg(t){ $("msg").textContent=t; }
+function setMsg(t){ $("msg").textContent=t; if(G){ G.log=t; if($("scr-game").classList.contains("on")) drawScene(); } }
 function updateHUD(){
   const em=effMax();
   $("stFill").style.width=Math.max(0,G.stamina)+"%";
@@ -363,6 +420,7 @@ function updateHUD(){
 function curSeg(){ return SEG[G.route[Math.min(G.segIdx,G.route.length-1)]]; }
 function doStep(){
   if(!G||G.done||G.fork) return;
+  stepSound();
   const now=performance.now();
   const dt=G.lastTap? now-G.lastTap : 0;
   G.lastTap=now;
@@ -406,6 +464,7 @@ function advanceSeg(){
 }
 function chooseFork(which){
   const f=G.fork; if(!f) return;
+  sfx("switch");
   const pick=which==="a"?f.a:f.b;
   G.route.push(pick.key); G.routeNames.push(which==="a"?"最短ルート":"安全ルート");
   if(f.next){ G.route.push(f.next); }
@@ -416,32 +475,41 @@ function chooseFork(which){
 }
 $("forkA").addEventListener("click",()=>chooseFork("a"));
 $("forkB").addEventListener("click",()=>chooseFork("b"));
+$("stepBtn").dataset.self="1";
+$("forkA").dataset.self="1";
+$("forkB").dataset.self="1";
+$("depart").dataset.self="1";
 $("stepBtn").addEventListener("click",doStep);
+$("restBtn").dataset.self="1";
 $("restBtn").addEventListener("click",()=>{
   if(!G||G.done||G.fork) return;
+  sfx("rest");
   G.stamina=Math.min(effMax(),G.stamina+7); G.temp=Math.min(100,G.temp+5);
   G.streak=0; G.hai=false; G.lastTap=0; G.minutes+=10;
   setMsg("小休憩。スタミナと体温が少し戻りました。");
   updateHUD(); drawScene();
 });
+$("foodBtn").dataset.self="1";
 $("foodBtn").addEventListener("click",()=>{
   if(!G||G.done||G.fork||G.food<=0) return;
+  sfx("food");
   G.food--; G.stamina=Math.min(effMax(),G.stamina+16); G.temp=Math.min(100,G.temp+2);
   setMsg("行動食を食べました。スタミナが回復しました。");
   updateHUD(); drawScene();
 });
-$("quitBtn").addEventListener("click",()=>{ G=null; show("scr-title"); });
+$("quitBtn").dataset.self="1";
+$("quitBtn").addEventListener("click",()=>{ sfx("back"); G=null; show("scr-title"); });
 
 /* 出発（長押し） */
 let holdTimer=null;
 $("depart").addEventListener("touchstart",e=>{ e.preventDefault(); },{passive:false});
-$("depart").addEventListener("pointerdown",e=>{ e.preventDefault(); holdTimer=setTimeout(()=>{ newGame(); show("scr-game"); },800); });
+$("depart").addEventListener("pointerdown",e=>{ e.preventDefault(); holdTimer=setTimeout(()=>{ sfx("switch"); newGame(); show("scr-game"); },800); });
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>$("depart").addEventListener(ev,()=>{ if(holdTimer){clearTimeout(holdTimer);holdTimer=null;} }));
 
 /* ===== 結果 ===== */
 function routeLabel(){ return G.routeNames.filter((v,i,a)=>a.indexOf(v)===i).join("＋"); }
 function summit(){
-  G.done=true;
+  G.done=true; sfx("summit");
   const cfg=CFG[G.stage], key="s"+G.stage;
   const remain=Math.round(G.stamina);
   const today=new Date(); const ds=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
@@ -454,7 +522,7 @@ function summit(){
   show("scr-result");
 }
 function retreat(){
-  G.done=true;
+  G.done=true; sfx("error");
   drawPhoto(false);
   $("resTitle").textContent="撤退";
   $("resTitle").style.color="var(--red)";
@@ -544,6 +612,14 @@ function drawScene(){
   ctx.fillStyle="#e8762d"; ctx.beginPath(); ctx.moveTo(fx,fy-34); ctx.lineTo(fx+20,fy-27); ctx.lineTo(fx,fy-20); ctx.closePath(); ctx.fill();
   ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="17px sans-serif";
   ctx.fillText("0m",X0-4,YB+22); ctx.fillText(MAXA.toLocaleString()+"m",X1-52,yOf(MAXA)-42);
+  // message overlay: upper area of the scene, above the elevation graph
+  if(G&&G.log){ ctx.save(); ctx.font="italic 700 33px Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', serif"; ctx.textAlign="center";
+    ctx.shadowColor="rgba(0,0,0,.65)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2; ctx.fillStyle="#fff";
+    const maxW=W-140; let lines=[], cur="";
+    for(const ch of G.log){ if(ctx.measureText(cur+ch).width>maxW){ lines.push(cur); cur=ch; } else cur+=ch; }
+    if(cur) lines.push(cur);
+    lines.slice(0,2).forEach((ln,i)=>ctx.fillText(ln, W/2, 58+i*40));
+    ctx.restore(); }
   // climber on the profile line
   const cx=X0+(X1-X0)*frac, gy=yOf(elevAt(segs,doneSteps))+3;
   const frame=(!G||G.totalSteps===0)?0:(G.phase?1:2);
