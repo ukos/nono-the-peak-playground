@@ -80,7 +80,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn primary" id="toMap">START EXPEDITION<span class="note">登山計画へ</span></button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.2.0 ／ Stage 1〜3 実装</p>
+  <p class="ver">PROTOTYPE v0.2.1 ／ Stage 1〜4 実装</p>
 </section>
 
 <!-- MAP -->
@@ -186,7 +186,7 @@ const STAGES=[
  {n:1,name:"鋸山",sub:"千葉／329m ― 石切場跡・地獄のぞき",desc:"リズム歩行のチュートリアル。ルート分岐と行動食を体験する。",open:true},
  {n:2,name:"高尾山",sub:"東京／599m",desc:"ルート分岐が本格化する選択の山。一号路か、稲荷山コースか。",open:true},
  {n:3,name:"那須塩原（茶臼岳）",sub:"栃木／1,915m級",desc:"火山の山。森林限界の先は強風と体温低下に注意。",open:true},
- {n:4,name:"長野の高山（八ヶ岳等）",sub:"2,800m級",desc:"未開放",open:false},
+ {n:4,name:"長野の高山（八ヶ岳）",sub:"長野／2,899m",desc:"高山の入り口。岩稜・鎖場では手を使って登る。",open:true},
  {n:5,name:"ボルダリングジム",sub:"屋内／人工壁",desc:"未開放",open:false},
  {n:6,name:"奥穂高岳",sub:"北アルプス／3,190m",desc:"未開放",open:false},
  {n:7,name:"北アルプス縦走",sub:"槍〜穂高・大キレット",desc:"未開放",open:false},
@@ -283,7 +283,12 @@ const SEG={
  n_ridge:{name:"峰の茶屋跡・岩稜",steps:10,cost:1.9,temp:-1.0,kind:"nasuRidge"},
  n_volc2:{name:"火口縁・直登",steps:7,cost:2.7,temp:-1.2,kind:"nasuVolcanic"},
  n_ridge2:{name:"巻き道（岩稜）",steps:12,cost:1.5,temp:-0.8,kind:"nasuRidge"},
- n_final:{name:"山頂直下（火口縁）",steps:8,cost:2.0,temp:-0.6,kind:"nasuVolcanic"}
+ n_final:{name:"山頂直下（火口縁）",steps:8,cost:2.0,temp:-0.6,kind:"nasuVolcanic"},
+ y_moss:{name:"苔の森",steps:12,cost:1.4,temp:-0.4,kind:"yatsuMoss"},
+ y_scree:{name:"ガレ場・直登",steps:9,cost:2.5,temp:-0.8,kind:"yatsuScree"},
+ y_detour:{name:"巻き道（苔の森）",steps:14,cost:1.5,temp:-0.4,kind:"yatsuMoss"},
+ y_ridge:{name:"岩稜・鎖場（クライミング）",steps:10,cost:2.6,temp:-0.9,kind:"yatsuRidge",motion:"climb"},
+ y_final:{name:"山頂直下（岩場）",steps:7,cost:2.2,temp:-0.6,kind:"yatsuScree"}
 };
 
 /* ===== ステージ設定（フロー駆動） ===== */
@@ -307,6 +312,13 @@ const CFG={
       {fork:{title:"分岐点 ― 峰の茶屋跡",a:{key:"n_volc2",label:"火口縁を直登（最短）",note:"7歩／消費 大・寒い"},b:{key:"n_ridge2",label:"巻き道を行く（安全）",note:"12歩／消費 小"},next:"n_final"}}],
     summitBg:"nasuSummit",summitTitle:"登頂 ― 茶臼岳 1,915m",photoLabel:"茶臼岳 1,915m ― 那須連山と雲海",viewText:"茶臼岳の山頂から、那須連山と雲海を望みました。"}
 };
+const CFG4={campTitle:"Stage 4 八ヶ岳・赤岳（長野）2,899m",campDesc:"森林限界を超える高山です。岩稜・鎖場では手を使って登ります（クライミング区間）。防寒着が効く寒さです。",
+    altMax:2899,altR:[[0,600],[600,1300],[1300,2100],[2100,2899]],oxy:"やや薄い（2,899m）",
+    flow:["y_moss",
+      {fork:{title:"分岐点 ― 森林限界",a:{key:"y_scree",label:"ガレ場を直登（最短）",note:"9歩／消費 大"},b:{key:"y_detour",label:"巻き道を行く（安全）",note:"14歩／消費 小"},next:"y_ridge"}},
+      "y_final"],
+    summitBg:"yatsuSummit",summitTitle:"登頂 ― 赤岳 2,899m",photoLabel:"赤岳 2,899m ― 南アルプスと富士山",viewText:"赤岳の山頂から、南アルプスと富士山を望みました。"};
+CFG[4]=CFG4;
 function projKeys(cfg){
   const out=[];
   cfg.flow.forEach(it=>{ if(typeof it==="string") out.push(it); else { out.push(it.fork.a.key); if(it.fork.next) out.push(it.fork.next); } });
@@ -453,7 +465,7 @@ $("resMap").addEventListener("click",()=>{renderStages();show("scr-map")});
 $("resTitle2").addEventListener("click",()=>show("scr-title"));
 
 /* ===== 描画（背景画像＋登山者シート） ===== */
-const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",sheet:"assets/climber-sheet.png"};
+const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png"};
 const IMGS={};
 Object.keys(IMG_SRC).forEach(k=>{ const im=new Image(); im.onload=()=>{ if(k==="sheet"||true) drawScene(); }; im.src=IMG_SRC[k]; IMGS[k]=im; });
 const PATHS={
@@ -466,8 +478,10 @@ const PATHS={
 function bgFor(kind){ const M={forest:"forest",stairs:"stairs",quarry:"quarry",rock:"quarry"}; return M[kind]||kind; }
 function drawCover(ctx,im,W,H){ if(!im||!im.complete||!im.naturalWidth) return false; const sc=Math.max(W/im.naturalWidth,H/im.naturalHeight); const w=im.naturalWidth*sc,h=im.naturalHeight*sc; ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); return true; }
 function drawClimberImg(ctx,cx,groundY,h,frame){
-  const sh=IMGS.sheet; if(!sh||!sh.complete||!sh.naturalWidth) return;
-  const fw=sh.naturalWidth/3, fh=sh.naturalHeight;
+  const climb=G&&!G.done&&curSeg().motion==="climb";
+  const sh=climb?IMGS.climbSheet:IMGS.sheet; if(!sh||!sh.complete||!sh.naturalWidth) return;
+  const fw=sh.naturalWidth/(climb?2:3), fh=sh.naturalHeight;
+  if(climb) frame=frame%2;
   const w=h*fw/fh;
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(sh,frame*fw,0,fw,fh,cx-w/2,groundY-h,w,h);
