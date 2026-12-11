@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>THE PEAK — LAST BREATH: TO THE SUMMIT</title>
 <meta name="description" content="鋸山から世界の頂へ。最短ルートを、限られた体力の中でどこまで行けるか。山岳サバイバル・アドベンチャー。">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
@@ -75,7 +75,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn primary" id="toMap">START EXPEDITION<span class="note">登山計画へ</span></button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.1.1 ／ Stage 1「鋸山」のみ実装</p>
+  <p class="ver">PROTOTYPE v0.1.2 ／ Stage 1「鋸山」のみ実装</p>
 </section>
 
 <!-- MAP -->
@@ -149,6 +149,20 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
 "use strict";
 /* ===== 共通 ===== */
 const $=id=>document.getElementById(id);
+/* 実機タップ対策：ダブルタップ拡大・ピンチ・長押し選択を抑止 */
+document.addEventListener("gesturestart",e=>e.preventDefault());
+document.addEventListener("gesturechange",e=>e.preventDefault());
+document.addEventListener("dblclick",e=>e.preventDefault());
+let lastBtnTap=0;
+document.addEventListener("touchend",e=>{
+  const b=e.target.closest&&e.target.closest("button");
+  if(!b) return;
+  const now=Date.now();
+  if(now-lastBtnTap<320){ e.preventDefault(); }
+  lastBtnTap=now;
+},{passive:false});
+document.addEventListener("contextmenu",e=>{ if(!e.target.closest||!e.target.closest("input,textarea")) e.preventDefault(); });
+
 const SAVE_KEY="thepeak_save_v1";
 let save={}; try{save=JSON.parse(localStorage.getItem(SAVE_KEY)||"{}")}catch(e){save={}}
 function store(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}}
@@ -402,16 +416,61 @@ function drawClimberImg(ctx,cx,groundY,h,frame){
   ctx.drawImage(sh,frame*fw,0,fw,fh,cx-w/2,groundY-h,w,h);
   ctx.imageSmoothingEnabled=true;
 }
+function routeProfile(){
+  let keys=G?G.route.slice():["forest","stairsFast","quarry","rockFast","final"];
+  if(G&&G.fork){ keys=keys.concat([G.fork.a.key,G.fork.next]); }
+  const segs=keys.map((k,i)=>({steps:SEG[k].steps, alt:ALT_R[Math.min(i,ALT_R.length-1)]}));
+  const total=segs.reduce((a,s2)=>a+s2.steps,0);
+  return {segs,total};
+}
+function elevAt(segs,s){
+  let acc=0;
+  for(const sg of segs){
+    if(s<=acc+sg.steps){ const f=sg.steps? (s-acc)/sg.steps:0; return sg.alt[0]+(sg.alt[1]-sg.alt[0])*f; }
+    acc+=sg.steps;
+  }
+  return segs[segs.length-1].alt[1];
+}
 function drawScene(){
   const c=$("scene"); if(!c) return; const ctx=c.getContext("2d"),W=c.width,H=c.height;
   const seg=G?curSeg():SEG.forest;
-  const kind=seg.kind;
-  if(!drawCover(ctx,IMGS[bgFor(kind)],W,H)){ ctx.fillStyle="#20301f"; ctx.fillRect(0,0,W,H); }
-  const path=PATHS[G&&G.route[G.segIdx]==="stairsSlow"?"stairsSlow":kind]||PATHS.forest;
-  const frac=G?Math.min(1,G.stepInSeg/Math.max(1,seg.steps)):0;
-  const cx=path.x0+(path.x1-path.x0)*frac, gy=path.y0+(path.y1-path.y0)*frac;
+  if(!drawCover(ctx,IMGS[bgFor(seg.kind)],W,H)){ ctx.fillStyle="#20301f"; ctx.fillRect(0,0,W,H); }
+  /* 標高行程グラフ（透過オーバーレイ）：人はグラフの線上を左→右へ歩く */
+  const {segs,total}=routeProfile();
+  const X0=36,X1=W-36,YB=H-26,YT=H-216,MAXA=329;
+  const yOf=e=>YB-(e/MAXA)*(YB-YT);
+  ctx.fillStyle="rgba(6,14,38,.58)"; ctx.fillRect(0,YT-58,W,H-(YT-58));
+  ctx.strokeStyle="rgba(255,255,255,.25)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,YT-58); ctx.lineTo(W,YT-58); ctx.stroke();
+  const doneSteps=G?segs.slice(0,G.segIdx).reduce((a,s2)=>a+s2.steps,0)+G.stepInSeg:0;
+  const frac=total?doneSteps/total:0;
+  // profile fill + line
+  ctx.beginPath();
+  for(let i=0;i<=60;i++){ const f=i/60, x=X0+(X1-X0)*f, y=yOf(elevAt(segs,f*total)); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+  ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=2; ctx.stroke();
+  ctx.lineTo(X1,YB); ctx.lineTo(X0,YB); ctx.closePath();
+  ctx.fillStyle="rgba(255,255,255,.08)"; ctx.fill();
+  // progress portion
+  if(frac>0){
+    ctx.beginPath();
+    const n=Math.max(2,Math.round(60*frac));
+    for(let i=0;i<=n;i++){ const f=frac*i/n, x=X0+(X1-X0)*f, y=yOf(elevAt(segs,f*total)); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.strokeStyle="#e8762d"; ctx.lineWidth=4; ctx.stroke();
+  }
+  // segment boundary ticks
+  ctx.fillStyle="rgba(255,255,255,.65)"; ctx.font="17px sans-serif";
+  let acc=0;
+  segs.forEach((sg,i)=>{ if(i===0) return; acc+=segs[i-1].steps; const x=X0+(X1-X0)*(acc/total), y=yOf(elevAt(segs,acc)); ctx.fillRect(x-1,y-6,2,12); });
+  // summit flag
+  const fx=X1, fy=yOf(MAXA);
+  ctx.strokeStyle="#fff"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(fx,fy); ctx.lineTo(fx,fy-34); ctx.stroke();
+  ctx.fillStyle="#e8762d"; ctx.beginPath(); ctx.moveTo(fx,fy-34); ctx.lineTo(fx+20,fy-27); ctx.lineTo(fx,fy-20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="17px sans-serif";
+  ctx.fillText("0m",X0-4,YB+22); ctx.fillText("329m",X1-38,yOf(MAXA)-42);
+  // climber on the profile line
+  const cx=X0+(X1-X0)*frac, gy=yOf(elevAt(segs,doneSteps))+3;
   const frame=(!G||G.totalSteps===0)?0:(G.phase?1:2);
-  drawClimberImg(ctx,cx,gy,150,frame);
+  drawClimberImg(ctx,cx,gy,118,frame);
 }
 function drawPhoto(summitView){
   const c=$("photo"); const ctx=c.getContext("2d"),W=c.width,H=c.height;
