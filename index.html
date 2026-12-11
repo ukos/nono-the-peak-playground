@@ -13,6 +13,7 @@
 <style>
 :root{--bg:#070d24;--panel:#101a3d;--panel2:#16224e;--line:#3a4a86;--txt:#eef1ff;--mut:#9fb0dd;--acc:#f2792f;--grn:#57d977;--yel:#ffd94d;--red:#ff5d5d}
 *{box-sizing:border-box;margin:0;padding:0}
+*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;touch-action:manipulation}
 html,body{background:var(--bg);color:var(--txt);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px}
 @media (orientation:landscape){.wrap{max-width:880px}}
@@ -36,7 +37,11 @@ h1.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .panel h3{font-size:14px;letter-spacing:.1em;color:var(--acc);margin-bottom:8px}
 .panel p,.panel li{font-size:13px;color:var(--mut);line-height:1.6}
 .item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 4px;border-bottom:1px solid #22305e;font-size:15px;cursor:pointer;white-space:nowrap;overflow:hidden}
-.item input{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.item input{appearance:none;-webkit-appearance:none;width:36px;height:36px;border-radius:10px;border:2px solid #93a7d4;background:#101c42;flex:none;margin:0;display:grid;place-content:center;cursor:pointer}
+.item input:checked{background:var(--acc);border-color:var(--acc)}
+.item input:checked::after{content:"\2713";color:#fff;font-size:24px;font-weight:700;line-height:1}
+.btn.applied{border-color:var(--acc);color:#ffb27a}
+#presetMsg{color:var(--grn);font-size:14px;min-height:20px;margin:2px 0 6px}
 .item .w{margin-left:auto;color:var(--mut);font-size:13px;flex:none}
 .gauge{height:16px;background:#0a1230;border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}
 .gauge .fill{height:100%;background:var(--grn);transition:width .25s}
@@ -75,7 +80,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn primary" id="toMap">START EXPEDITION<span class="note">登山計画へ</span></button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.1.2 ／ Stage 1「鋸山」のみ実装</p>
+  <p class="ver">PROTOTYPE v0.1.4 ／ Stage 1「鋸山」のみ実装</p>
 </section>
 
 <!-- MAP -->
@@ -104,6 +109,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   </div>
   <button class="btn" id="presetLight">おまかせ：軽量スピード重視</button>
   <button class="btn" id="presetSafe">おまかせ：安全・防寒重視</button>
+  <p id="presetMsg"></p>
   <button class="btn primary" id="depart">DEPART（長押しで出発）</button>
   <button class="btn" id="campBack">地図帳へもどる</button>
 </section>
@@ -221,7 +227,7 @@ const ITEMS=[
 const BASE_W=5.0;
 function pack(){
   let w=BASE_W,food=0; const picked={};
-  ITEMS.forEach(it=>{ const el=$("it_"+it.id); const on=el&&el.checked; picked[it.id]=!!on; if(on){w+=it.w; if(it.food)food+=it.food;} });
+  ITEMS.forEach(it=>{ const on=!!it.on; picked[it.id]=on; if(on){w+=it.w; if(it.food)food+=it.food;} });
   const zone = w<=10?0 : (w<=15?1:2);
   const factor=[0.9,1.0,1.25][zone];
   return {w:Math.round(w*10)/10,zone,factor,food,picked};
@@ -232,8 +238,11 @@ function renderCamp(){
     const l=document.createElement("label"); l.className="item";
     l.innerHTML='<input type="checkbox" id="it_'+it.id+'"'+(it.on?" checked":"")+'><span>'+it.name+'</span><span class="w">'+it.w.toFixed(1)+' kg</span>';
     box.appendChild(l);
-    l.querySelector("input").addEventListener("change",renderCamp);
+    l.querySelector("input").addEventListener("change",e=>{ it.on=e.target.checked; clearPreset(); updateSummary(); });
   });
+  updateSummary();
+}
+function updateSummary(){
   const p=pack();
   $("wTotal").textContent=p.w.toFixed(1)+" kg";
   const z=$("wZone"); z.textContent=["緑ゾーン（UL軽量）","黄ゾーン（標準）","赤ゾーン（重装備）"][p.zone]; z.className="zone "+["g","y","r"][p.zone];
@@ -245,9 +254,10 @@ function renderCamp(){
   if(p.zone===2) warn+="・重装備です。1歩ごとの消費が増えます\n";
   $("warn").textContent=warn;
 }
-function preset(ids){ ITEMS.forEach(it=>{ const el=$("it_"+it.id); if(el) el.checked=ids.includes(it.id); }); renderCamp(); }
-$("presetLight").addEventListener("click",()=>preset(["water","food","map"]));
-$("presetSafe").addEventListener("click",()=>preset(["water","food","rain","light","map","warm"]));
+function clearPreset(){ $("presetLight").classList.remove("applied"); $("presetSafe").classList.remove("applied"); $("presetMsg").textContent=""; }
+function preset(ids,btn,label){ ITEMS.forEach(it=>{ it.on=ids.includes(it.id); }); renderCamp(); clearPreset(); btn.classList.add("applied"); const p=pack(); $("presetMsg").textContent="おまかせ（"+label+"）を適用しました ― 合計 "+p.w.toFixed(1)+" kg"; }
+$("presetLight").addEventListener("click",e=>preset(["water","food","map"],e.currentTarget,"軽量スピード重視"));
+$("presetSafe").addEventListener("click",e=>preset(["water","food","rain","light","map","warm"],e.currentTarget,"安全・防寒重視"));
 $("campBack").addEventListener("click",()=>{renderStages();show("scr-map")});
 
 /* ===== 登山 ===== */
@@ -367,6 +377,7 @@ $("quitBtn").addEventListener("click",()=>{ G=null; show("scr-title"); });
 
 /* 出発（長押し） */
 let holdTimer=null;
+$("depart").addEventListener("touchstart",e=>{ e.preventDefault(); },{passive:false});
 $("depart").addEventListener("pointerdown",e=>{ e.preventDefault(); holdTimer=setTimeout(()=>{ newGame(); show("scr-game"); },800); });
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>$("depart").addEventListener(ev,()=>{ if(holdTimer){clearTimeout(holdTimer);holdTimer=null;} }));
 
