@@ -82,7 +82,7 @@ footer{text-align:center;color:#5f6f9f;font-size:11px;margin-top:26px;letter-spa
   <button class="btn" id="sndBtn">サウンド：ON</button>
   <button class="btn" id="toAlbum">登山アルバム<span class="note">記録を見る</span></button>
   <div class="panel" id="albumBox" style="display:none"><h3>登山アルバム</h3><p id="albumText">まだ記録はありません。</p></div>
-  <p class="ver">PROTOTYPE v0.3.0 ／ Stage 1〜4 実装・効果音</p>
+  <p class="ver">PROTOTYPE v0.4.0 ／ Stage 1〜9 実装（5は設計中）</p>
 </section>
 
 <!-- MAP -->
@@ -205,7 +205,7 @@ function ensureAudio(){
 }
 document.addEventListener("pointerdown", ensureAudio);
 document.addEventListener("click", e=>{ ensureAudio(); const b=e.target.closest("button"); if(b&&!b.dataset.self) sfx("ui"); });
-function stepSound(){ const sg=curSeg(); if(sg.motion==="climb") return sfx("climb");
+function stepSound(){ const sg=curSeg(); if(sg.motion==="climb") return sfx("climb"); if(sg.motion==="snow") return sfx("snow");
   const k=sg.kind||""; if(/snow/.test(k)) return sfx("snow");
   if(/gym|Ridge|Scree|Volcanic|Grat|Kiretto/.test(k)) return sfx("rock"); sfx("grass"); }
 
@@ -242,10 +242,10 @@ const STAGES=[
  {n:3,name:"那須塩原（茶臼岳）",sub:"栃木／1,915m級",desc:"火山の山。森林限界の先は強風と体温低下に注意。",open:true},
  {n:4,name:"長野の高山（八ヶ岳）",sub:"長野／2,899m",desc:"高山の入り口。岩稜・鎖場では手を使って登る。",open:true},
  {n:5,name:"ボルダリングジム",sub:"屋内／人工壁",desc:"未開放",open:false},
- {n:6,name:"奥穂高岳",sub:"北アルプス／3,190m",desc:"未開放",open:false},
- {n:7,name:"北アルプス縦走",sub:"槍〜穂高・大キレット",desc:"未開放",open:false},
- {n:8,name:"ヨセミテ（エル・キャピタン）",sub:"米国／標高差約1,000m",desc:"未開放",open:false},
- {n:9,name:"ヒマラヤ・エベレスト",sub:"8,848m",desc:"未開放",open:false},
+ {n:6,name:"奥穂高岳",sub:"北アルプス／3,190m",desc:"涸沢カールからザイテングラートへ。岩稜はクライミング。",open:true},
+ {n:7,name:"北アルプス縦走",sub:"槍〜穂高・大キレット",desc:"大キレット越えの縦走。後半は雷雨の稜線。",open:true},
+ {n:8,name:"ヨセミテ（エル・キャピタン）",sub:"米国／2,308m",desc:"垂直の花崗岩。ほぼ全行程が壁のクライミング。",open:true},
+ {n:9,name:"ヒマラヤ・エベレスト",sub:"8,849m",desc:"アイスフォール、クレバスのはしご、デスゾーン。雪山装備で挑む。",open:true},
  {n:10,name:"アイガー北壁",sub:"スイス／3,970m",desc:"未開放",open:false}
 ];
 let curStage=1;
@@ -345,7 +345,29 @@ const SEG={
  y_scree:{name:"ガレ場・直登",steps:9,cost:2.5,temp:-0.8,kind:"yatsuScree"},
  y_detour:{name:"巻き道（苔の森）",steps:14,cost:1.5,temp:-0.4,kind:"yatsuMoss"},
  y_ridge:{name:"岩稜・鎖場（クライミング）",steps:10,cost:2.6,temp:-0.9,kind:"yatsuRidge",motion:"climb"},
- y_final:{name:"山頂直下（岩場）",steps:7,cost:2.2,temp:-0.6,kind:"yatsuScree"}
+ y_final:{name:"山頂直下（岩場）",steps:7,cost:2.2,temp:-0.6,kind:"yatsuScree"},
+ h_karasawa:{name:"涸沢カール",steps:12,cost:1.6,temp:-0.5,kind:"hodakaKarasawa"},
+ h_grat:{name:"ザイテングラート（クライミング）",steps:10,cost:2.7,temp:-0.9,kind:"hodakaGrat",motion:"climb"},
+ h_detour:{name:"巻き道（涸沢）",steps:15,cost:1.6,temp:-0.5,kind:"hodakaKarasawa"},
+ h_hut:{name:"穂高岳山荘・岩稜",steps:9,cost:2.2,temp:-0.7,kind:"hodakaHut"},
+ h_final:{name:"山頂直下（岩稜）",steps:7,cost:2.5,temp:-0.8,kind:"hodakaGrat",motion:"climb"},
+ a_trav:{name:"縦走路",steps:12,cost:1.8,temp:-0.6,kind:"alpsTraverse"},
+ a_kiretto:{name:"大キレット（クライミング）",steps:11,cost:2.8,temp:-1.0,kind:"alpsKiretto",motion:"climb"},
+ a_hut:{name:"山荘経由（迂回）",steps:15,cost:1.7,temp:-0.5,kind:"alpsHut"},
+ a_storm:{name:"雷雨の稜線",steps:10,cost:2.4,temp:-1.3,kind:"alpsStorm"},
+ a_final:{name:"槍ヶ岳・山頂直下",steps:8,cost:2.3,temp:-0.8,kind:"alpsKiretto"},
+ yo_valley:{name:"バレーの草原",steps:12,cost:1.3,temp:-0.2,kind:"yoseValley"},
+ yo_wall:{name:"エル・キャピタンの壁（クライミング）",steps:12,cost:2.8,temp:-0.5,kind:"yoseWall",motion:"climb"},
+ yo_crack:{name:"クラック直登（クライミング）",steps:9,cost:3.0,temp:-0.6,kind:"yoseWall",motion:"climb"},
+ yo_detour:{name:"レッジ迂回（クライミング）",steps:14,cost:2.4,temp:-0.5,kind:"yoseLedge",motion:"climb"},
+ yo_bivouac:{name:"ポータレッジ・ビバーク（クライミング）",steps:9,cost:2.6,temp:-0.5,kind:"yoseLedge",motion:"climb"},
+ yo_final:{name:"壁の上部（クライミング）",steps:7,cost:2.6,temp:-0.5,kind:"yoseWall",motion:"climb"},
+ ev_icefall:{name:"クーンブ・アイスフォール",steps:12,cost:2.0,temp:-1.0,kind:"everestIcefall",motion:"snow"},
+ ev_crevasse:{name:"クレバスのはしご渡り",steps:8,cost:2.2,temp:-1.1,kind:"everestCrevasse",motion:"snow"},
+ ev_direct:{name:"氷壁の直登",steps:10,cost:2.8,temp:-1.4,kind:"everestDeath",motion:"snow"},
+ ev_detour:{name:"巻き道（アイスフォール）",steps:15,cost:2.0,temp:-1.0,kind:"everestIcefall",motion:"snow"},
+ ev_death:{name:"デスゾーン（固定ロープ）",steps:11,cost:2.6,temp:-1.6,kind:"everestDeath",motion:"snow"},
+ ev_final:{name:"ヒラリー・ステップ〜山頂直下",steps:8,cost:2.6,temp:-1.6,kind:"everestDeath",motion:"snow"}
 };
 
 /* ===== ステージ設定（フロー駆動） ===== */
@@ -376,6 +398,34 @@ const CFG4={campTitle:"Stage 4 八ヶ岳・赤岳（長野）2,899m",campDesc:"�
       "y_final"],
     summitBg:"yatsuSummit",summitTitle:"登頂 ― 赤岳 2,899m",photoLabel:"赤岳 2,899m ― 南アルプスと富士山",viewText:"赤岳の山頂から、南アルプスと富士山を望みました。"};
 CFG[4]=CFG4;
+const CFG6={campTitle:"Stage 6 奥穂高岳（北アルプス）3,190m",campDesc:"涸沢カールから岩稜の山へ。ザイテングラートは手を使うクライミング区間です。",
+    altMax:3190,altR:[[0,800],[800,1800],[1800,2600],[2600,3190]],oxy:"薄い（3,190m）",
+    flow:["h_karasawa",
+      {fork:{title:"分岐点 ― 涸沢の上",a:{key:"h_grat",label:"ザイテングラートを直登（最短）",note:"10歩／クライミング"},b:{key:"h_detour",label:"巻き道を行く（安全）",note:"15歩／消費 小"},next:"h_hut"}},
+      "h_final"],
+    summitBg:"hodakaSummit",summitTitle:"登頂 ― 奥穂高岳 3,190m",photoLabel:"奥穂高岳 3,190m ― ジャンダルムと槍ヶ岳",viewText:"奥穂高岳の山頂から、ジャンダルムと槍ヶ岳を望みました。"};
+CFG[6]=CFG6;
+const CFG7={campTitle:"Stage 7 北アルプス縦走（槍ヶ岳）3,180m",campDesc:"大キレットを越える縦走です。後半は天候が崩れます。体温の低下に注意してください。",
+    altMax:3180,altR:[[0,900],[900,1900],[1900,2700],[2700,3180]],oxy:"薄い（3,180m）",
+    flow:["a_trav",
+      {fork:{title:"分岐点 ― キレットの手前",a:{key:"a_kiretto",label:"大キレットを直行（最短）",note:"11歩／クライミング"},b:{key:"a_hut",label:"山荘経由で迂回（安全）",note:"15歩／消費 小"},next:"a_storm"}},
+      "a_final"],
+    summitBg:"alpsKiretto",summitTitle:"登頂 ― 槍ヶ岳 3,180m",photoLabel:"槍ヶ岳 3,180m ― 大キレット越え",viewText:"大キレットを越えて、槍ヶ岳の山頂に立ちました。"};
+CFG[7]=CFG7;
+const CFG8={campTitle:"Stage 8 ヨセミテ・エル・キャピタン 2,308m",campDesc:"バレーを歩いた先は、垂直の花崗岩の壁です。ほぼ全行程がクライミングになります。",
+    altMax:2308,altR:[[0,600],[600,1400],[1400,2000],[2000,2308]],oxy:"やや薄い（2,308m）",
+    flow:["yo_valley","yo_wall",
+      {fork:{title:"分岐点 ― 壁の中ほど",a:{key:"yo_crack",label:"クラックを直登（最短）",note:"9歩／消費 大"},b:{key:"yo_detour",label:"レッジを迂回（安全）",note:"14歩／消費 小"},next:"yo_bivouac"}},
+      "yo_final"],
+    summitBg:"yoseSummit",summitTitle:"登頂 ― エル・キャピタン 2,308m",photoLabel:"エル・キャピタン ― ハーフドームを望む",viewText:"エル・キャピタンの頂上から、ハーフドームを望みました。"};
+CFG[8]=CFG8;
+const CFG9={campTitle:"Stage 9 エベレスト 8,849m",campDesc:"ベースキャンプ（5,400m）から頂上へ。雪山装備で進みます。デスゾーンでは体温の低下が厳しく、防寒着が命綱です。",
+    altMax:8849,altR:[[5400,6100],[6100,7000],[7000,8000],[8000,8849]],oxy:"極めて薄い（8,849m）",
+    flow:["ev_icefall","ev_crevasse",
+      {fork:{title:"分岐点 ― 氷壁の手前",a:{key:"ev_direct",label:"氷壁を直登（最短）",note:"10歩／消費 大"},b:{key:"ev_detour",label:"巻き道を行く（安全）",note:"15歩／消費 小"},next:"ev_death"}},
+      "ev_final"],
+    summitBg:"everestSummit",summitTitle:"登頂 ― エベレスト 8,849m",photoLabel:"エベレスト 8,849m ― 世界の屋根",viewText:"エベレストの頂上に立ちました。眼下にヒマラヤの峰々が連なります。"};
+CFG[9]=CFG9;
 function projKeys(cfg){
   const out=[];
   cfg.flow.forEach(it=>{ if(typeof it==="string") out.push(it); else { out.push(it.fork.a.key); if(it.fork.next) out.push(it.fork.next); } });
@@ -533,7 +583,7 @@ $("resMap").addEventListener("click",()=>{renderStages();show("scr-map")});
 $("resTitle2").addEventListener("click",()=>show("scr-title"));
 
 /* ===== 描画（背景画像＋登山者シート） ===== */
-const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png"};
+const IMG_SRC={forest:"assets/bg-forest.jpg",stairs:"assets/bg-stairs.jpg",quarry:"assets/bg-quarry.jpg",summit:"assets/bg-summit.jpg",takaoPaved:"assets/bg-takao-paved.jpg",takaoInari:"assets/bg-takao-inari.jpg",takaoTemple:"assets/bg-takao-temple.jpg",takaoSummit:"assets/bg-takao-summit.jpg",nasuForest:"assets/bg-nasu-forest.jpg",nasuVolcanic:"assets/bg-nasu-volcanic.jpg",nasuRidge:"assets/bg-nasu-ridge.jpg",nasuSummit:"assets/bg-nasu-summit.jpg",yatsuMoss:"assets/bg-yatsu-moss.jpg",yatsuScree:"assets/bg-yatsu-scree.jpg",yatsuRidge:"assets/bg-yatsu-ridge.jpg",yatsuSummit:"assets/bg-yatsu-summit.jpg",hodakaKarasawa:"assets/bg-hodaka-karasawa.jpg",hodakaGrat:"assets/bg-hodaka-grat.jpg",hodakaHut:"assets/bg-hodaka-hut.jpg",hodakaSummit:"assets/bg-hodaka-summit.jpg",alpsTraverse:"assets/bg-alps-traverse.jpg",alpsHut:"assets/bg-alps-hut.jpg",alpsKiretto:"assets/bg-alps-kiretto.jpg",alpsStorm:"assets/bg-alps-storm.jpg",yoseValley:"assets/bg-yosemite-valley.jpg",yoseWall:"assets/bg-yosemite-wall.jpg",yoseLedge:"assets/bg-yosemite-ledge.jpg",yoseSummit:"assets/bg-yosemite-summit.jpg",everestIcefall:"assets/bg-everest-icefall.jpg",everestCrevasse:"assets/bg-everest-crevasse.jpg",everestDeath:"assets/bg-everest-deathzone.jpg",everestSummit:"assets/bg-everest-summit.jpg",sheet:"assets/climber-sheet.png",climbSheet:"assets/climber-climb-sheet.png",snowSheet:"assets/climber-snow-pose.png"};
 const IMGS={};
 Object.keys(IMG_SRC).forEach(k=>{ const im=new Image(); im.onload=()=>{ if(k==="sheet"||true) drawScene(); }; im.src=IMG_SRC[k]; IMGS[k]=im; });
 const PATHS={
@@ -546,10 +596,11 @@ const PATHS={
 function bgFor(kind){ const M={forest:"forest",stairs:"stairs",quarry:"quarry",rock:"quarry"}; return M[kind]||kind; }
 function drawCover(ctx,im,W,H){ if(!im||!im.complete||!im.naturalWidth) return false; const sc=Math.max(W/im.naturalWidth,H/im.naturalHeight); const w=im.naturalWidth*sc,h=im.naturalHeight*sc; ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); return true; }
 function drawClimberImg(ctx,cx,groundY,h,frame){
-  const climb=G&&!G.done&&curSeg().motion==="climb";
-  const sh=climb?IMGS.climbSheet:IMGS.sheet; if(!sh||!sh.complete||!sh.naturalWidth) return;
-  const fw=sh.naturalWidth/(climb?2:3), fh=sh.naturalHeight;
-  if(climb) frame=frame%2;
+  const motion=G&&!G.done?curSeg().motion:null;
+  const climb=motion==="climb", snow=motion==="snow";
+  const sh=climb?IMGS.climbSheet:(snow?IMGS.snowSheet:IMGS.sheet); if(!sh||!sh.complete||!sh.naturalWidth) return;
+  const fw=sh.naturalWidth/(climb?2:(snow?1:3)), fh=sh.naturalHeight;
+  if(climb) frame=frame%2; if(snow) frame=0;
   const w=h*fw/fh;
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(sh,frame*fw,0,fw,fh,cx-w/2,groundY-h,w,h);
@@ -611,7 +662,7 @@ function drawScene(){
   ctx.strokeStyle="#fff"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(fx,fy); ctx.lineTo(fx,fy-34); ctx.stroke();
   ctx.fillStyle="#e8762d"; ctx.beginPath(); ctx.moveTo(fx,fy-34); ctx.lineTo(fx+20,fy-27); ctx.lineTo(fx,fy-20); ctx.closePath(); ctx.fill();
   ctx.fillStyle="rgba(255,255,255,.85)"; ctx.font="17px sans-serif";
-  ctx.fillText("0m",X0-4,YB+22); ctx.fillText(MAXA.toLocaleString()+"m",X1-52,yOf(MAXA)-42);
+  ctx.fillText(((G?CFG[G.stage].altR[0][0]:0)).toLocaleString()+"m",X0-4,YB+22); ctx.fillText(MAXA.toLocaleString()+"m",X1-52,yOf(MAXA)-42);
   // message overlay: upper area of the scene, above the elevation graph
   if(G&&G.log){ ctx.save(); ctx.font="italic 700 33px Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', serif"; ctx.textAlign="center";
     ctx.shadowColor="rgba(0,0,0,.65)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2; ctx.fillStyle="#fff";
